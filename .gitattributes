@@ -1,0 +1,10 @@
+* text=auto
+# Scripts de Unix con LF (gradlew no funciona en Linux/macOS con CRLF)
+gradlew text eol=lf
+*.sh text eol=lf
+# Scripts de Windows con CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.jar binary
+*.png binary

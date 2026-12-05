@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FamiliaGPS</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root { --acc: #6b3fd4; --acc2: #8f6bea; --txt: #1d1b24; --mut: #6e6a7c; --line: #ebe8f2; --red: #d6452f; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--txt); }
+  #map { position: fixed; inset: 0; z-index: 0; }
+  .leaflet-control-zoom { display: none; }
+  button { font: inherit; }
+
+  #top { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; z-index: 500; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+  #top > * { pointer-events: auto; }
+  .pill { background: var(--acc); color: #fff; border-radius: 22px; padding: 10px 18px; font-weight: 700; box-shadow: 0 4px 16px #0003; display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .pill .live { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+  .pill.offline .live { background: #f59e0b; }
+  .round { width: 44px; height: 44px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 3px 12px #0003; font-size: 19px; cursor: pointer; display: grid; place-items: center; position: relative; }
+  .badge { position: absolute; top: -3px; right: -3px; background: var(--red); color: #fff; border-radius: 10px; font-size: 11px; min-width: 18px; height: 18px; display: grid; place-items: center; padding: 0 4px; font-weight: 700; }
+  #fabs { position: fixed; right: 12px; z-index: 500; display: grid; gap: 10px; transition: bottom .25s; }
+
+  #sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 600; background: #fff; border-radius: 20px 20px 0 0; box-shadow: 0 -4px 24px #0002;
+           height: 72vh; transform: translateY(calc(72vh - var(--peek, 190px))); transition: transform .25s; display: flex; flex-direction: column; }
+  #sheet.open { transform: translateY(0); }
+  #grab { padding: 10px 0 4px; cursor: pointer; }
+  #grab::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; background: #d6d2e0; margin: 0 auto; }
+  .tabs { display: flex; gap: 6px; padding: 4px 16px 10px; }
+  .tab { border: 0; background: #f1eef8; color: var(--mut); padding: 7px 14px; border-radius: 18px; cursor: pointer; font-weight: 600; font-size: 14px; }
+  .tab.on { background: var(--acc); color: #fff; }
+  #pane { overflow-y: auto; flex: 1; padding-bottom: env(safe-area-inset-bottom); }
+  .row { display: flex; gap: 14px; align-items: center; padding: 12px 20px; cursor: pointer; border-top: 1px solid var(--line); }
+  .row:hover, .row.sel { background: #f4f0fd; }
+  .avatar { width: 48px; height: 48px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 19px; flex: none; }
+  .icon { width: 44px; height: 44px; border-radius: 50%; background: #f1eef8; display: grid; place-items: center; font-size: 20px; flex: none; }
+  .info { flex: 1; min-width: 0; }
+  .title { font-weight: 700; }
+  .sub { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta { color: var(--mut); font-size: 13px; }
+  .right { font-size: 12px; color: var(--mut); text-align: right; flex: none; }
+  .low { color: var(--red); font-weight: 700; }
+  .off { opacity: .5; }
+  .empty { color: var(--mut); padding: 16px 20px; }
+  .x { border: 0; background: none; color: var(--mut); font-size: 18px; cursor: pointer; padding: 6px; }
+  .btn { border: 0; background: var(--acc); color: #fff; padding: 11px 16px; border-radius: 10px; cursor: pointer; font-weight: 700; }
+  .btn.ghost { background: #f1eef8; color: var(--acc); }
+  .btn.danger { background: #fdecea; color: #b3261e; }
+  .invite { margin: 0 20px 14px; padding: 12px 14px; border-radius: 12px; background: #f1eef8; font-size: 14px; line-height: 1.5; }
+  .invite code { background: #fff; padding: 2px 6px; border-radius: 6px; font-weight: 700; user-select: all; }
+  .invite ol { margin: 6px 0 0; padding-left: 20px; }
+  .pad { padding: 4px 20px 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 20px 12px; }
+  .stat { background: #f6f4fb; border-radius: 12px; padding: 10px; text-align: center; }
+  .stat b { display: block; font-size: 20px; }
+  .stat span { font-size: 12px; color: var(--mut); }
+  .sos-row { background: #fdecea; }
+  .issues { margin: 0 20px 12px; padding: 10px 12px; border-radius: 12px; background: #fff4e0; color: #7a4b00; font-size: 13px; }
+  .issues div + div { margin-top: 4px; }
+  .warn { color: #b06a00; }
+  input[type=date], input[type=text], input[type=number] { padding: 9px; border: 1px solid #d6d2e0; border-radius: 10px; font: inherit; }
+
+  .pin { width: 46px; height: 46px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 3px solid #fff; box-shadow: 0 3px 10px #0005; display: grid; place-items: center; }
+  .pin b { transform: rotate(45deg); color: #fff; font-size: 18px; }
+  .pin.dim { filter: grayscale(.8); opacity: .7; }
+  .pinname { background: #fff; border: 0; border-radius: 8px; box-shadow: 0 1px 4px #0004; padding: 1px 6px; font: 600 12px system-ui, sans-serif; color: #1d1b24; }
+  .pinname::before { display: none; }
+  .placepin { font-size: 22px; filter: drop-shadow(0 2px 3px #0005); }
+
+  #toasts { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 1500; display: grid; gap: 8px; width: min(420px, 92vw); }
+  .toast { background: #1d1b24; color: #fff; padding: 12px 16px; border-radius: 12px; box-shadow: 0 6px 20px #0004; cursor: pointer; animation: in .25s; }
+  .toast.sos { background: var(--red); font-weight: 700; font-size: 17px; }
+  @keyframes in { from { opacity: 0; transform: translateY(-10px); } }
+  #hint { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 700; background: var(--acc); color: #fff; padding: 10px 16px; border-radius: 12px; display: none; }
+
+  #login { position: fixed; inset: 0; background: linear-gradient(160deg, var(--acc), var(--acc2)); display: grid; place-items: center; z-index: 2000; }
+  #login form { background: #fff; padding: 28px; border-radius: 20px; width: min(360px, 90vw); display: grid; gap: 12px; }
+  #login input { padding: 12px; border: 1px solid #ccc; border-radius: 10px; font: inherit; text-transform: uppercase; letter-spacing: 3px; text-align: center; font-size: 18px; }
+  #login .err { color: var(--red); font-size: 13px; min-height: 1em; }
+
+  @media (min-width: 800px) {
+    #sheet { left: 16px; right: auto; top: 76px; bottom: 16px; width: 380px; height: auto; border-radius: 20px; transform: none !important; }
+    #grab { display: none; } .tabs { padding-top: 16px; }
+    #fabs { bottom: 24px !important; }
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="top">
+  <div class="pill offline" id="circlePill" title="Salir del círculo"><span class="live"></span><span>Mi círculo</span></div>
+  <button class="round" id="bellBtn" title="Avisos">🔔<span class="badge" id="bellBadge" hidden>0</span></button>
+</div>
+
+<div id="fabs">
+  <button class="round" id="fitBtn" title="Ver a todos">👥</button>
+  <button class="round" id="layerBtn" title="Cambiar mapa">🗺️</button>
+</div>
+
+<div id="sheet">
+  <div id="grab"></div>
+  <div class="tabs">
+    <button class="tab on" data-tab="people">Personas</button>
+    <button class="tab" data-tab="places">Lugares</button>
+    <button class="tab" data-tab="alerts">Avisos</button>
+  </div>
+  <div id="pane"></div>
+</div>
+
+<div id="toasts"></div>
+<div id="hint">Toca el mapa donde está el lugar</div>
+
+<div id="login">
+  <form id="loginForm">
+    <strong style="font-size:22px;color:var(--acc)">FamiliaGPS</strong>
+    <span style="color:var(--mut)">Escribe el código de círculo que muestra el servidor al arrancar.</span>
+    <input id="codeInput" placeholder="CÓDIGO" aria-label="Código de círculo" autocomplete="off" required>
+    <button class="btn" type="submit">Entrar</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</div>
+
+<script>
+const COLORS = ['#6b3fd4', '#e0533d', '#1a9c6b', '#d48a1f', '#2f7fd6', '#c23d8f', '#4a8b2c', '#0f9fb0', '#8a5a2b', '#d6336c', '#5c6b7a', '#9b8f00'];
+const SPEED_LIMIT_KMH = 120;   // umbral para contar un exceso de velocidad en los informes
+
+const hashCode = new URLSearchParams(location.hash.slice(1)).get('code');
+if (hashCode) { localStorage.setItem('circleCode', hashCode.toUpperCase()); history.replaceState(null, '', location.pathname); }
+let code = localStorage.getItem('circleCode') || '';
+
+const devices = new Map(), markers = new Map(), geocache = new Map();
+let starting = true, followAll = true, showInvite = false, removedList = [], serverUrls = []; // encuadra a todos hasta que el usuario mueva el mapa a mano (👥 lo reactiva)
+let places = [], alerts = [], tab = 'people', detailId = null, detailDay = today(), trail = null, trailStops = [];
+let addingPlace = false, unread = 0;
+const refreshing = new Map(); // deviceId -> { since, timer, msg }
+const placeLayers = L.layerGroup();
+
+const map = L.map('map', { zoomControl: false }).setView([40.4, -3.7], 6);
+const layers = [
+  // OpenStreetMap: sin clave (CARTO pasó a exigir clave de API en 2026 y devolvía "API KEY REQUIRED")
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '&copy; Esri' }),
+];
+let layerIdx = 0; layers[0].addTo(map); placeLayers.addTo(map);
+
+// ---------- utilidades ----------
+function today() { return new Date().toLocaleDateString('sv'); } // AAAA-MM-DD en hora local
+const $ = id => document.getElementById(id);
+// El servidor da a cada miembro un color propio que no se repite; si no lo trae, uno según su id
+const colorFor = id => devices.get(id)?.color || hashColor(id);
+const hashColor = id => { let h = 0; for (const c of id || '') h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
+const initial = d => ((d.name || '?').trim()[0] || '?').toUpperCase();
+const hhmm = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+function ago(ts) {
+  const s = Math.round((Date.now() - ts) / 1000);
+  if (s < 90) return 'Ahora';
+  if (s < 3600) return `Hace ${Math.round(s / 60)} min`;
+  if (s < 86400) return `Hace ${Math.round(s / 3600)} h`;
+  return new Date(ts).toLocaleDateString();
+}
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'style') e.style.cssText = v; else if (k.startsWith('on')) e[k] = v; else if (v != null) e[k] = v;
+  }
+  e.append(...kids.filter(k => k != null && k !== false));
+  return e;
+}
+function api(p, opts = {}) {
+  return fetch(p, { ...opts, headers: { 'X-Circle-Code': code, 'Content-Type': 'application/json', ...(opts.headers || {}) } })
+    .then(r => { if (r.status === 401) throw new Error('auth'); if (r.status === 429) throw new Error('blocked'); if (!r.ok) throw new Error(r.status); return r.json(); });
+}
+function distM(a, b) {
+  const R = 6371000, rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// Dirección aproximada (OpenStreetMap Nominatim), con caché y 1 petición por segundo como máximo.
+const geoQueue = []; let geoBusy = false;
+function placeName(p) {
+  if (!p) return '';
+  const inPlace = places.find(pl => distM(p, pl) <= pl.radius);
+  if (inPlace) return '📍 ' + inPlace.name;
+  const key = p.lat.toFixed(4) + ',' + p.lon.toFixed(4);
+  if (geocache.has(key)) return geocache.get(key);
+  if (!geoQueue.includes(key)) { geoQueue.push(key); pumpGeo(); }
+  return '';
+}
+function pumpGeo() {
+  if (geoBusy || !geoQueue.length) return;
+  geoBusy = true;
+  const key = geoQueue.shift(), [lat, lon] = key.split(',');
+  fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=es&lat=${lat}&lon=${lon}`)
+    .then(r => r.json())
+    .then(j => { const a = j.address || {}; geocache.set(key, [a.road || a.pedestrian || a.neighbourhood, a.town || a.city || a.village].filter(Boolean).join(', ')); render(); })
+    .catch(() => geocache.set(key, ''))
+    .finally(() => setTimeout(() => { geoBusy = false; pumpGeo(); }, 1100));
+}
+
+// ---------- informe de conducción ----------
+/** Divide el historial en trayectos: tramos en movimiento separados por paradas de 5 min o más. */
+function analyzeDay(points) {
+  const trips = []; let cur = null, lastMove = null;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const dt = (b.ts - a.ts) / 1000; if (dt <= 0) continue;
+    const d = distM(a, b);
+    const v = b.speed != null ? b.speed : d / dt;
+    const moving = v > 2.5 && d > 20;          // > 9 km/h
+    if (moving) {
+      if (!cur || (lastMove && b.ts - lastMove > 5 * 60e3)) { cur = { start: a, end: b, dist: 0, max: 0, speeding: 0, pts: [a] }; trips.push(cur); }
+      cur.dist += d; cur.end = b; cur.pts.push(b);
+      const kmh = v * 3.6; cur.max = Math.max(cur.max, kmh);
+      if (kmh > SPEED_LIMIT_KMH) cur.speeding++;
+      lastMove = b.ts;
+    }
+  }
+  return trips.filter(t => t.dist > 300).map(t => ({ ...t, drive: t.max > 25 }));
+}
+
+// ---------- estancias ----------
+// Una estancia = estar más de X min dentro de un radio de X m (los pequeños movimientos de GPS
+// o por casa no cuentan como salir). Se ajusta en la ficha y se recuerda en este navegador.
+const STAY_MIN_OPTS = [5, 10, 15, 30, 60], STAY_RADIUS_OPTS = [25, 50, 100, 150, 250];
+let stayMin = +localStorage.getItem('stayMin') || 10, stayRadius = +localStorage.getItem('stayRadius') || 50;
+
+function findStays(points) {
+  const stays = []; let c = null;
+  const near = q => c && distM(q, c) <= stayRadius + Math.min(q.acc || 0, stayRadius);
+  const close = () => { if (c && c.end.ts - c.start.ts >= stayMin * 60e3) stays.push(c); };
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    if (p.acc != null && p.acc > 500) { if (c) c.pts.push(p); continue; } // lectura demasiado imprecisa
+    if (near(p)) {
+      c.lat = (c.lat * c.n + p.lat) / (c.n + 1); c.lon = (c.lon * c.n + p.lon) / (c.n + 1);
+      c.n++; c.end = p; c.pts.push(p);
+      continue;
+    }
+    // Una lectura suelta lejos y la siguiente vuelve al mismo sitio: es un salto del GPS, no una salida
+    const n = points[i + 1];
+    if (n && near(n) && distM(p, n) > stayRadius) { c.pts.push(p); continue; }
+    close();
+    c = { lat: p.lat, lon: p.lon, n: 1, start: p, end: p, pts: [p] };
+  }
+  close();
+  return stays;
+}
+
+const escHtml = t => String(t).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
+function fmtDur(ms) {
+  const m = Math.round(ms / 60e3), h = Math.floor(m / 60);
+  return h ? `${h} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`;
+}
+
+/** Reparte los eventos que detecta el móvil (frenazos, acelerones, uso del móvil) entre los trayectos. */
+function attachEvents(trips, events) {
+  for (const t of trips) {
+    const inTrip = events.filter(e => e.ts >= t.start.ts - 60e3 && e.ts <= t.end.ts + 60e3);
+    t.brakes = inTrip.filter(e => e.type === 'hard_brake').length;
+    t.accels = inTrip.filter(e => e.type === 'hard_accel').length;
+    t.phone = inTrip.filter(e => e.type === 'phone_use').length;
+  }
+  return trips;
+}
+
+// ---------- pintado ----------
+function render() {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === tab));
+  const pane = $('pane'); pane.replaceChildren();
+  if (tab === 'people') detailId ? renderDetail(pane) : renderPeople(pane);
+  if (tab === 'places') renderPlaces(pane);
+  if (tab === 'alerts') renderAlerts(pane);
+  const n = tab === 'people' && !detailId ? Math.max(devices.size, 1) : 2.5;
+  $('sheet').style.setProperty('--peek', Math.min(112 + 73 * n, 340) + 'px');
+  placeFabs();
+}
+
+function renderPeople(pane) {
+  const sorted = [...devices.values()].sort((a, b) => (b.sharing - a.sharing) || a.name.localeCompare(b.name));
+  pane.append(el('div', { className: 'pad' },
+    el('button', { className: 'btn ghost', textContent: showInvite ? '✕ Cerrar' : '＋ Añadir miembro', onclick: toggleInvite })));
+  if (showInvite) renderInvite(pane);
+  if (!sorted.length) pane.append(el('div', { className: 'empty', textContent: 'Todavía no hay nadie. Pulsa «Añadir miembro» para ver cómo unir a alguien.' }));
+  for (const d of sorted) {
+    const p = d.last;
+    const moving = p && p.speed != null && p.speed > 2.5;
+    const bat = p?.battery != null ? el('span', { className: p.battery <= 15 && !p.charging ? 'low' : '', textContent: `${p.charging ? '⚡' : '🔋'} ${Math.round(p.battery)}%` }) : null;
+    pane.append(el('div', { className: 'row' + (d.sharing ? '' : ' off'), onclick: () => openDetail(d.id) },
+      el('div', { className: 'avatar', style: `background:${colorFor(d.id)}`, textContent: initial(d) }),
+      el('div', { className: 'info' },
+        el('div', { className: 'title', textContent: d.name }),
+        el('div', { className: 'sub', textContent: p ? (moving ? `🚗 En movimiento · ${Math.round(p.speed * 3.6)} km/h` : (placeName(p) || 'Ubicación compartida')) : 'Sin ubicación todavía' }),
+        el('div', { className: 'meta', textContent: p ? (d.sharing ? ago(p.ts) : 'Ha pausado la ubicación · ' + ago(p.ts)) : '' }),
+        mainIssue(d) && el('div', { className: 'meta warn', textContent: '⚠️ ' + mainIssue(d) })),
+      el('div', { className: 'right' }, bat)));
+  }
+}
+
+async function openDetail(id) {
+  detailId = id; detailDay = today();
+  devices.forEach(placeMarker); // muestra su margen de precisión y oculta el de los demás
+  const d = devices.get(id);
+  if (d?.last) map.flyTo([d.last.lat, d.last.lon], Math.max(map.getZoom(), 16), { duration: .6 });
+  render(); loadDay();
+}
+function closeDetail() { detailId = null; devices.forEach(placeMarker); clearTrail(); render(); if (followAll) fitAll(); }
+function clearTrail() { trail?.remove(); trail = null; trailStops.forEach(m => m.remove()); trailStops = []; }
+
+let dayData = null;
+async function loadDay() {
+  const id = detailId, day = detailDay;
+  const from = new Date(day + 'T00:00').getTime(), to = from + 86400e3;
+  dayData = null; render();
+  try {
+    const q = `from=${from}&to=${to}`;
+    const [pts, events] = await Promise.all([
+      api(`/api/devices/${encodeURIComponent(id)}/history?${q}`),
+      api(`/api/devices/${encodeURIComponent(id)}/events?${q}`).catch(() => []),
+    ]);
+    if (detailId !== id || detailDay !== day) return;
+    dayData = { pts, trips: attachEvents(analyzeDay(pts), events) };
+    drawDay(day !== today());
+    render();
+  } catch { dayData = { pts: [], trips: [] }; render(); }
+}
+
+/** Ruta del día: los ratos en un mismo sitio se dibujan como una bolita, no como un garabato. */
+function drawDay(fit) {
+  clearTrail();
+  if (!dayData) return;
+  const { pts } = dayData, id = detailId, color = colorFor(id);
+  const stays = dayData.stays = findStays(pts);
+  const owner = new Map();
+  stays.forEach(st => st.pts.forEach(p => owner.set(p, st)));
+  const path = []; let prev = null;
+  for (const p of pts) {
+    const st = owner.get(p);
+    if (st) { if (st !== prev) path.push([st.lat, st.lon]); prev = st; }
+    else { path.push([p.lat, p.lon]); prev = null; }
+  }
+  if (path.length) trail = L.polyline(path, { color, weight: 5, opacity: .6, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+  const lastPt = pts[pts.length - 1];
+  for (const st of stays) {
+    const ongoing = detailDay === today() && st.end === lastPt;
+    st.ongoing = ongoing;
+    const m = L.circleMarker([st.lat, st.lon], { radius: 9, color, weight: 4, fillColor: '#fff', fillOpacity: 1 })
+      .bindTooltip(() => `<b>${escHtml(placeName(st) || 'Estancia')}</b><br>${st.start === pts[0] ? 'Desde' : 'Llegó'} ${hhmm(st.start.ts)} · ${ongoing ? 'sigue ahí' : 'se fue ' + hhmm(st.leftTs ?? st.end.ts)}<br>${fmtDur((ongoing ? Date.now() : (st.leftTs ?? st.end.ts)) - st.start.ts)}`)
+      .addTo(map);
+    trailStops.push(m);
+  }
+  if (fit && trail) map.fitBounds(trail.getBounds(), { padding: [60, 60] });
+}
+
+function setStayOption(key, value) {
+  if (key === 'min') stayMin = value; else stayRadius = value;
+  localStorage.setItem(key === 'min' ? 'stayMin' : 'stayRadius', value);
+  drawDay(false); render();
+}
+
+function renderDetail(pane) {
+  const d = devices.get(detailId); if (!d) return closeDetail();
+  const p = d.last;
+  pane.append(el('div', { className: 'row', style: 'cursor:default;border-top:0' },
+    el('button', { className: 'x', textContent: '←', title: 'Volver', onclick: closeDetail }),
+    el('div', { className: 'avatar', style: `background:${colorFor(d.id)}`, textContent: initial(d) }),
+    el('div', { className: 'info' },
+      el('div', { className: 'title', textContent: d.name }),
+      el('div', { className: 'sub', textContent: p ? (placeName(p) || `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`) : '' }),
+      el('div', { className: 'meta', textContent: p ? `${ago(p.ts)} · precisión ${Math.round(p.acc || 0)} m${p.battery != null ? ` · batería ${Math.round(p.battery)}%` : ''}` : '' }))));
+
+  const date = el('input', { type: 'date', value: detailDay, max: today(), onchange: e => { detailDay = e.target.value || today(); loadDay(); } });
+  date.setAttribute('aria-label', 'Día');
+  pane.append(el('div', { className: 'pad' }, el('strong', { textContent: 'Historial del' }), date,
+    p && el('a', { className: 'btn ghost', style: 'text-decoration:none', target: '_blank', rel: 'noopener', href: `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}`, textContent: 'Cómo llegar' }),
+    d.sharing && el('button', { className: 'btn ghost', disabled: refreshing.has(d.id), textContent: refreshing.has(d.id) ? 'Actualizando…' : '⟳ Actualizar ahora', onclick: () => refreshNow(d) })));
+  const r = refreshing.get(d.id);
+  if (r?.msg) pane.append(el('div', { className: 'meta', style: 'padding:0 20px 10px', textContent: r.msg }));
+  if (d.issues?.length) pane.append(el('div', { className: 'issues' }, ...d.issues.map(i => el('div', { textContent: '⚠️ ' + issueText(d, i) }))));
+  pane.append(el('div', { className: 'pad' },
+    el('button', { className: 'btn ghost', textContent: '✏️ Renombrar', onclick: () => renameMember(d) }),
+    el('button', { className: 'btn danger', textContent: 'Quitar del círculo', onclick: () => removeMember(d) }),
+    d.customName && el('span', { className: 'meta', textContent: `En su móvil se llama «${d.phoneName}»` })));
+  // Color del miembro: en su marcador, su ruta y su inicial
+  pane.append(el('div', { className: 'pad', style: 'gap:6px' }, el('span', { className: 'meta', textContent: 'Color:' }),
+    ...COLORS.map(c => el('button', {
+      title: c === colorFor(d.id) ? 'Color actual' : 'Usar este color',
+      style: `width:24px;height:24px;border-radius:50%;padding:0;cursor:pointer;background:${c};border:${c === colorFor(d.id) ? '3px solid #222' : '2px solid #fff'};box-shadow:0 0 0 1px #ccc`,
+      onclick: () => setMemberColor(d, c),
+    }))));
+
+  if (!dayData) return pane.append(el('div', { className: 'empty', textContent: 'Cargando…' }));
+  const { pts, trips } = dayData;
+  const km = trips.reduce((s, t) => s + t.dist, 0) / 1000;
+  const max = trips.reduce((s, t) => Math.max(s, t.max), 0);
+  const speeding = trips.reduce((s, t) => s + t.speeding, 0);
+  const brakes = trips.reduce((s, t) => s + (t.brakes || 0), 0);
+  const accels = trips.reduce((s, t) => s + (t.accels || 0), 0);
+  const phone = trips.reduce((s, t) => s + (t.phone || 0), 0);
+  pane.append(el('div', { className: 'stats' },
+    el('div', { className: 'stat' }, el('b', { textContent: km.toFixed(1) }), el('span', { textContent: 'km recorridos' })),
+    el('div', { className: 'stat' }, el('b', { textContent: Math.round(max) }), el('span', { textContent: 'km/h máx.' })),
+    el('div', { className: 'stat' }, el('b', { className: speeding ? 'low' : '', textContent: speeding }), el('span', { textContent: `> ${SPEED_LIMIT_KMH} km/h` }))));
+  if (trips.some(t => t.drive)) pane.append(el('div', { className: 'stats' },
+    el('div', { className: 'stat' }, el('b', { className: brakes ? 'low' : '', textContent: brakes }), el('span', { textContent: 'frenazos' })),
+    el('div', { className: 'stat' }, el('b', { className: accels ? 'low' : '', textContent: accels }), el('span', { textContent: 'acelerones' })),
+    el('div', { className: 'stat' }, el('b', { className: phone ? 'low' : '', textContent: phone }), el('span', { textContent: 'usos del móvil' }))));
+
+  if (!pts.length) return pane.append(el('div', { className: 'empty', textContent: 'No hay ubicaciones ese día.' }));
+  const stays = dayData.stays || [];
+  const sel = (opts, cur, key, unit) => el('select', { onchange: e => setStayOption(key, +e.target.value) },
+    ...opts.map(v => el('option', { value: v, selected: v === cur, textContent: `${v} ${unit}` })));
+  pane.append(el('div', { className: 'pad meta' }, '⚪ Estancia: más de', sel(STAY_MIN_OPTS, stayMin, 'min', 'min'),
+    'en un radio de', sel(STAY_RADIUS_OPTS, stayRadius, 'radius', 'm')));
+  if (!trips.length && !stays.length) pane.append(el('div', { className: 'empty', textContent: 'Ningún trayecto ni estancia ese día.' }));
+  // Diario del día, en orden: estancia (bolita) → trayecto → estancia…
+  for (const it of buildTimeline(pts, stays, trips)) {
+    if (it.stay) {
+      const st = it.stay, where = placeName(st) || `${st.lat.toFixed(5)}, ${st.lon.toFixed(5)}`;
+      const fromBefore = st.start === pts[0]; // ya estaba ahí al empezar el día
+      const end = st.ongoing ? Date.now() : (st.leftTs ?? st.end.ts);
+      pane.append(el('div', { className: 'row', onclick: () => map.flyTo([st.lat, st.lon], Math.max(map.getZoom(), 17), { duration: .6 }) },
+        el('div', { className: 'icon', textContent: '⚪' }),
+        el('div', { className: 'info' },
+          el('div', { className: 'title', textContent: where }),
+          el('div', { className: 'sub', textContent: `${fromBefore ? 'Desde las' : 'Llegó a las'} ${hhmm(st.start.ts)} · ${st.ongoing ? 'sigue ahí' : 'se fue a las ' + hhmm(st.leftTs ?? st.end.ts)}` }),
+          el('div', { className: 'meta', textContent: `Estancia de ${fmtDur(end - st.start.ts)}` }))));
+      continue;
+    }
+    const m = it.move, ongoing = m.ongoing;
+    const parts = [`${(m.dist / 1000).toFixed(1)} km`];
+    if (m.max) parts.push(`máx. ${Math.round(m.max)} km/h`);
+    for (const [k, txt] of [['speeding', 'excesos'], ['brakes', 'frenazos'], ['accels', 'acelerones'], ['phone', 'usos del móvil']]) {
+      const n = m.trips.reduce((s, t) => s + (t[k] || 0), 0);
+      if (n) parts.push(`${n} ${txt}`);
+    }
+    pane.append(el('div', { className: 'row', onclick: () => m.pts.length > 1 && map.fitBounds(m.pts.map(q => [q.lat, q.lon]), { padding: [60, 60] }) },
+      el('div', { className: 'icon', textContent: m.drive ? '🚗' : '🚶' }),
+      el('div', { className: 'info' },
+        el('div', { className: 'title', textContent: ongoing ? `En camino desde hace ${fmtDur(Date.now() - m.start)}`
+          : m.tail ? 'Se fue (no hay más datos ese día)' : `Trayecto de ${fmtDur(m.end - m.start)}` }),
+        el('div', { className: 'sub', textContent: `Salió a las ${hhmm(m.start)}${ongoing || m.tail ? '' : ' · llegó a las ' + hhmm(m.end)}` }),
+        el('div', { className: 'meta', textContent: parts.join(' · ') }))));
+  }
+}
+
+/**
+ * Une estancias y desplazamientos en un diario. El trayecto entre dos bolitas va desde la última
+ * lectura en la primera hasta la primera lectura en la siguiente: así se ve a qué hora salió,
+ * cuánto tardó y a qué hora llegó. Sin estancias, se usan los trayectos detectados por velocidad.
+ */
+function buildTimeline(pts, stays, trips) {
+  if (!stays.length) return trips.map(t => ({ move: { start: t.start.ts, end: t.end.ts, dist: t.dist, max: t.max, drive: t.drive, trips: [t], pts: t.pts } }));
+  const move = (fromTs, toTs, ongoing, tail) => {
+    const seg = pts.filter(p => p.ts >= fromTs && p.ts <= toTs);
+    const before = pts.filter(p => p.ts < fromTs).pop(); // la distancia cuenta desde la bolita
+    if (before) seg.unshift(before);
+    let dist = 0;
+    for (let i = 1; i < seg.length; i++) dist += distM(seg[i - 1], seg[i]);
+    const tr = trips.filter(t => t.end.ts >= fromTs && t.start.ts <= toTs);
+    const speeds = seg.filter(p => p.speed != null).map(p => p.speed * 3.6);
+    const max = Math.max(0, ...tr.map(t => t.max), ...speeds);
+    const avgKmh = toTs > fromTs ? dist / 1000 / ((toTs - fromTs) / 3600e3) : 0;
+    return { move: { start: fromTs, end: toTs, dist, max, drive: max > 25 || avgKmh > 15, trips: tr, pts: seg, ongoing, tail } };
+  };
+  const out = [];
+  const first = pts[0], last = pts[pts.length - 1];
+  // Hora de salida = primera lectura ya fuera de la bolita (en movimiento el móvil envía cada pocos
+  // segundos, así que es mucho más exacta que la última lectura dentro, que puede ser de hace 9 min)
+  const idx = new Map(pts.map((p, i) => [p, i]));
+  for (const st of stays) st.leftTs = pts[idx.get(st.end) + 1]?.ts ?? st.end.ts;
+  if (stays[0].start !== first) out.push(move(first.ts, stays[0].start.ts));
+  stays.forEach((st, i) => {
+    out.push({ stay: st });
+    const next = stays[i + 1];
+    if (next) out.push(move(st.leftTs, next.start.ts));
+    else if (!st.ongoing && last !== st.end && last.ts > st.end.ts) out.push(move(st.leftTs, last.ts, detailDay === today(), true));
+  });
+  return out;
+}
+
+// ---------- problemas y "actualizar ahora" ----------
+function issueText(d, i) {
+  if (i.code === 'offline') return `Sin conexión desde hace ${ago(d.lastSeen || d.last?.ts || Date.now()).replace(/^Hace /, '').toLowerCase()}: sin cobertura, móvil apagado o la app se ha cerrado`;
+  return i.text;
+}
+function mainIssue(d) {
+  if (!d.sharing || !d.issues?.length) return '';
+  const order = ['perm_none', 'gps_off', 'offline', 'perm_foreground', 'battery_opt', 'autostart_off', 'power_save', 'perm_approx', 'notif_off'];
+  const i = [...d.issues].sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code))[0];
+  return issueText(d, i);
+}
+async function refreshNow(d) {
+  const since = Date.now();
+  refreshing.set(d.id, { since });
+  render();
+  try {
+    const r = await api(`/api/devices/${encodeURIComponent(d.id)}/refresh`, { method: 'POST' });
+    if (!r.delivered) {
+      const why = r.issues?.length ? r.issues.map(i => issueText(d, i)).join('. ') : 'la app no está conectada ahora mismo';
+      refreshing.set(d.id, { since, msg: `No se ha podido avisar a su móvil: ${why}.` });
+      setTimeout(() => { refreshing.delete(d.id); render(); }, 15000);
+    } else {
+      const timer = setTimeout(() => {
+        refreshing.set(d.id, { since, msg: 'Su móvil no ha respondido en 45 s (puede estar sin GPS o sin cobertura).' });
+        render();
+        setTimeout(() => { refreshing.delete(d.id); render(); }, 15000);
+      }, 45000);
+      refreshing.set(d.id, { since, timer });
+    }
+  } catch { refreshing.delete(d.id); }
+  render();
+}
+
+function tripSummary(t) {
+  const parts = [`${(t.dist / 1000).toFixed(1)} km`, `máx. ${Math.round(t.max)} km/h`];
+  if (t.speeding) parts.push(`${t.speeding} excesos`);
+  if (t.brakes) parts.push(`${t.brakes} frenazos`);
+  if (t.accels) parts.push(`${t.accels} acelerones`);
+  if (t.phone) parts.push(`móvil ${t.phone}×`);
+  return parts.join(' · ');
+}
+
+function renderPlaces(pane) {
+  pane.append(el('div', { className: 'pad' },
+    el('button', { className: 'btn', textContent: addingPlace ? 'Cancelar' : '+ Añadir lugar', onclick: () => toggleAddPlace() }),
+    el('span', { className: 'meta', textContent: 'Recibirás un aviso cuando alguien llegue o salga.' })));
+  if (!places.length) pane.append(el('div', { className: 'empty', textContent: 'Añade casa, colegio, trabajo…' }));
+  for (const pl of places) {
+    const here = [...devices.values()].filter(d => (d.inPlaces || []).includes(pl.id)).map(d => d.name);
+    pane.append(el('div', { className: 'row', onclick: () => map.flyTo([pl.lat, pl.lon], 16) },
+      el('div', { className: 'icon', textContent: '📍' }),
+      el('div', { className: 'info' },
+        el('div', { className: 'title', textContent: pl.name }),
+        el('div', { className: 'meta', textContent: `Radio ${pl.radius} m` + (here.length ? ' · Aquí: ' + here.join(', ') : '') })),
+      el('button', { className: 'x', textContent: '🗑', title: 'Borrar', onclick: async e => {
+        e.stopPropagation(); if (confirm(`¿Borrar «${pl.name}»?`)) await api('/api/places/' + encodeURIComponent(pl.id), { method: 'DELETE' });
+      } })));
+  }
+}
+
+const ALERT_ICON = { arrive: '🏠', leave: '🚪', sos: '🆘', sos_cancel: '✅', battery: '🪫', paused: '⏸️', crash: '💥', issue: '⚠️', offline: '📵', online: '📶' };
+function renderAlerts(pane) {
+  if (window.Notification?.permission === 'default') pane.append(el('div', { className: 'pad' },
+    el('button', { className: 'btn ghost', textContent: 'Activar notificaciones del navegador', onclick: () => Notification.requestPermission().then(render) })));
+  if (!alerts.length) pane.append(el('div', { className: 'empty', textContent: 'Sin avisos todavía.' }));
+  for (const a of alerts) {
+    pane.append(el('div', { className: 'row' + (a.type === 'sos' || a.type === 'crash' ? ' sos-row' : ''), onclick: () => a.lat != null && map.flyTo([a.lat, a.lon], 17) },
+      el('div', { className: 'icon', textContent: ALERT_ICON[a.type] || '🔔' }),
+      el('div', { className: 'info' },
+        el('div', { className: 'sub', style: 'white-space:normal', textContent: a.text }),
+        el('div', { className: 'meta', textContent: new Date(a.ts).toLocaleString() }))));
+  }
+}
+
+function placeMarker(d) {
+  if (!d.last) return;
+  const ll = [d.last.lat, d.last.lon];
+  const icon = L.divIcon({ className: '', iconSize: [46, 46], iconAnchor: [23, 52],
+    html: `<div class="pin${d.sharing ? '' : ' dim'}" style="background:${colorFor(d.id)}"><b>${initial(d).replace(/[<>&"]/g, '')}</b></div>` });
+  let mk = markers.get(d.id);
+  if (!mk) {
+    mk = { pin: L.marker(ll, { icon, zIndexOffset: 1000 }).addTo(map), circle: L.circle(ll, { radius: 0, weight: 0, color: colorFor(d.id), fillOpacity: .12 }).addTo(map) };
+    mk.pin.on('click', () => { tab = 'people'; openDetail(d.id); });
+    mk.color = colorFor(d.id);
+    markers.set(d.id, mk);
+  } else mk.pin.setIcon(icon);
+  if (mk.color !== colorFor(d.id)) { mk.color = colorFor(d.id); mk.circle.setStyle({ color: mk.color }); }
+  // El nombre bajo el marcador, para distinguir a todos de un vistazo
+  if (mk.name !== d.name) {
+    mk.name = d.name;
+    mk.pin.unbindTooltip().bindTooltip(d.name, { permanent: true, direction: 'bottom', offset: [0, 4], className: 'pinname' });
+  }
+  mk.pin.setLatLng(ll);
+  // Margen de precisión: solo de la persona abierta (con todos a la vez, ~100 m en reposo tapa el mapa)
+  mk.circle.setLatLng(ll).setRadius(d.id === detailId ? d.last.acc || 0 : 0);
+}
+
+function drawPlaces() {
+  placeLayers.clearLayers();
+  for (const pl of places) {
+    L.circle([pl.lat, pl.lon], { radius: pl.radius, color: '#6b3fd4', weight: 2, dashArray: '4 6', fillOpacity: .06 }).addTo(placeLayers);
+    L.marker([pl.lat, pl.lon], { icon: L.divIcon({ className: 'placepin', html: '🏠', iconSize: [26, 26], iconAnchor: [13, 13] }) })
+      .bindTooltip(pl.name, { permanent: false }).addTo(placeLayers);
+  }
+}
+
+function toggleAddPlace() {
+  addingPlace = !addingPlace;
+  $('hint').style.display = addingPlace ? 'block' : 'none';
+  $('sheet').classList.remove('open');
+  render();
+}
+map.on('click', async e => {
+  if (!addingPlace) return;
+  const name = prompt('Nombre del lugar (Casa, Colegio…):'); if (!name) return;
+  const radius = Number(prompt('Radio en metros (50-5000):', '150')) || 150;
+  toggleAddPlace();
+  await api('/api/places', { method: 'POST', body: JSON.stringify({ name, radius, lat: e.latlng.lat, lon: e.latlng.lng }) });
+});
+
+// ---------- miembros: añadir, renombrar, quitar ----------
+async function toggleInvite() {
+  showInvite = !showInvite;
+  if (showInvite) {
+    const [info, removed] = await Promise.all([api('/api/info').catch(() => ({ lanUrls: [] })), api('/api/removed').catch(() => [])]);
+    serverUrls = info.publicUrl ? [info.publicUrl]
+      : location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? info.lanUrls : [location.origin];
+    removedList = removed;
+  }
+  render();
+}
+function renderInvite(pane) {
+  const urls = serverUrls.length ? serverUrls : [location.origin];
+  pane.append(el('div', { className: 'invite' },
+    el('strong', { textContent: 'Para unir a alguien al círculo' }),
+    el('ol', {},
+      el('li', { textContent: 'Instala FamiliaGPS en su móvil (app-debug.apk).' }),
+      el('li', {}, 'En «Servidor» escribe ', ...urls.flatMap((u, i) => [i ? ' o ' : '', el('code', { textContent: u })]),
+        urls.some(u => u.startsWith('http://')) ? ' (si está en la misma Wi-Fi; fuera de casa hace falta una dirección https://).' : '.'),
+      el('li', {}, 'En «Código de círculo» escribe ', el('code', { textContent: code }), '. No lo compartas con nadie más.'),
+      el('li', { textContent: 'En «Tu nombre», cómo quiere aparecer (luego puedes cambiarlo aquí con «Renombrar»). Pulsa «Guardar» y acepta los permisos.' })),
+    removedList.length ? el('div', { style: 'margin-top:10px' }, el('strong', { textContent: 'Quitados del círculo' }),
+      ...removedList.map(m => el('div', { style: 'display:flex;align-items:center;gap:8px;margin-top:6px' },
+        el('span', { textContent: m.name, style: 'flex:1' }),
+        el('button', { className: 'btn ghost', textContent: 'Volver a admitir', onclick: async () => {
+          await api('/api/removed/' + encodeURIComponent(m.id), { method: 'DELETE' });
+          removedList = removedList.filter(x => x.id !== m.id); render();
+        } })))) : null));
+}
+async function renameMember(d) {
+  const name = prompt(`Nuevo nombre para «${d.name}» (déjalo vacío para usar el de su móvil, «${d.phoneName}»):`, d.name);
+  if (name === null) return;
+  try { upsert(await api('/api/devices/' + encodeURIComponent(d.id) + '/name', { method: 'POST', body: JSON.stringify({ name: name.trim() }) })); }
+  catch { alert('No se pudo cambiar el nombre'); }
+}
+async function setMemberColor(d, color) {
+  try {
+    upsert(await api('/api/devices/' + encodeURIComponent(d.id) + '/color', { method: 'POST', body: JSON.stringify({ color }) }));
+    if (detailId === d.id) trail?.setStyle({ color });
+  } catch { alert('No se pudo cambiar el color'); }
+}
+async function removeMember(d) {
+  if (!confirm(`¿Quitar a «${d.name}» del círculo?
+
+Se borran su historial y sus datos, y su móvil deja de poder enviar su ubicación y de recibir avisos. Podrás volver a admitirlo desde «Añadir miembro».`)) return;
+  try { await api('/api/devices/' + encodeURIComponent(d.id), { method: 'DELETE' }); closeDetail(); }
+  catch { alert('No se pudo quitar'); }
+}
+
+function fitAll() {
+  const pts = [...devices.values()].filter(d => d.last).map(d => [d.last.lat, d.last.lon]);
+  const peek = parseInt(getComputedStyle($('sheet')).getPropertyValue('--peek')) || 190;
+  if (pts.length) map.fitBounds(pts, { paddingTopLeft: [innerWidth >= 800 ? 420 : 40, 90], paddingBottomRight: [60, innerWidth >= 800 ? 40 : peek + 20], maxZoom: 16 });
+}
+function placeFabs() {
+  const peek = parseInt(getComputedStyle($('sheet')).getPropertyValue('--peek')) || 190;
+  $('fabs').style.bottom = ($('sheet').classList.contains('open') ? 12 : peek + 12) + 'px';
+}
+
+function toast(a) {
+  const t = el('div', { className: 'toast' + (a.type === 'sos' || a.type === 'crash' ? ' sos' : ''), textContent: a.text, onclick: () => { t.remove(); if (a.lat != null) map.flyTo([a.lat, a.lon], 17); } });
+  $('toasts').append(t);
+  setTimeout(() => t.remove(), a.type === 'sos' || a.type === 'crash' ? 60000 : 8000);
+  if (window.Notification?.permission === 'granted' && document.hidden) new Notification('FamiliaGPS', { body: a.text });
+  if (tab !== 'alerts') { unread++; $('bellBadge').hidden = false; $('bellBadge').textContent = unread; }
+}
+
+function upsert(d) {
+  const isNew = !devices.has(d.id) || (!devices.get(d.id).last && d.last);
+  devices.set(d.id, d); placeMarker(d);
+  if (d.last && starting === false) {
+    const ll = L.latLng(d.last.lat, d.last.lon);
+    if (d.id === detailId) { if (!map.getBounds().pad(-0.2).contains(ll)) map.panTo(ll); } // sigue a la persona abierta
+    else if (!detailId && followAll && (isNew || !map.getBounds().pad(-0.1).contains(ll))) fitAll();
+  }
+  const r = refreshing.get(d.id);
+  if (r && d.last && d.last.ts >= r.since - 5000 && !r.msg) { clearTimeout(r.timer); refreshing.delete(d.id); }
+  // La ruta de hoy crece en directo (y se recalculan las estancias)
+  const dp = dayData?.pts;
+  if (d.id === detailId && dp && d.last && detailDay === today() && (!dp.length || d.last.ts > dp[dp.length - 1].ts)) { dp.push(d.last); drawDay(false); }
+  render();
+}
+
+async function start() {
+  try {
+    const [list, pl, al] = await Promise.all([api('/api/devices'), api('/api/places'), api('/api/alerts')]);
+    $('login').style.display = 'none';
+    places = pl; alerts = al; drawPlaces();
+    starting = true; list.forEach(upsert); starting = false; fitAll();
+    const es = new EventSource('/api/stream?code=' + encodeURIComponent(code));
+    es.addEventListener('location', e => upsert(JSON.parse(e.data)));
+    es.addEventListener('places', e => { places = JSON.parse(e.data); drawPlaces(); render(); });
+    es.addEventListener('alert', e => {
+      const a = JSON.parse(e.data);
+      if (alerts.some(x => x.id === a.id)) return; // reenviado tras reconectar y ya lo teníamos
+      alerts.unshift(a); toast(a); render();
+    });
+    es.addEventListener('removed', e => { const { id } = JSON.parse(e.data); devices.delete(id); markers.get(id)?.pin.remove(); markers.get(id)?.circle.remove(); markers.delete(id); render(); });
+    es.onopen = () => $('circlePill').classList.remove('offline');
+    es.onerror = () => $('circlePill').classList.add('offline');
+  } catch (e) {
+    $('login').style.display = '';
+    $('loginErr').textContent = e.message === 'auth' ? 'Código incorrecto'
+      : e.message === 'blocked' ? 'Demasiados intentos con un código incorrecto: espera una hora' : 'No se pudo conectar con el servidor';
+  }
+}
+
+$('loginForm').onsubmit = ev => { ev.preventDefault(); code = $('codeInput').value.trim().toUpperCase(); localStorage.setItem('circleCode', code); start(); };
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  tab = t.dataset.tab; if (tab !== 'people') { detailId = null; clearTrail(); }
+  if (tab === 'alerts') { unread = 0; $('bellBadge').hidden = true; }
+  $('sheet').classList.add('open'); render();
+});
+$('grab').onclick = () => { $('sheet').classList.toggle('open'); placeFabs(); };
+$('bellBtn').onclick = () => document.querySelector('[data-tab=alerts]').click();
+$('fitBtn').onclick = () => { tab = 'people'; followAll = true; closeDetail(); fitAll(); };
+map.on('dragstart', () => { followAll = false; });
+$('layerBtn').onclick = () => { layers[layerIdx].remove(); layerIdx = (layerIdx + 1) % layers.length; layers[layerIdx].addTo(map); };
+$('circlePill').onclick = () => { if (confirm('¿Salir de este círculo en este dispositivo?')) { localStorage.removeItem('circleCode'); location.reload(); } };
+setInterval(render, 30000);
+if (code) start();
+</script>
+</body>
+</html>

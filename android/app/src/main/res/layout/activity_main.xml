@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical"
+    android:background="#F6F5FA">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- Mapa del círculo (la misma web que en el PC) -->
+        <WebView
+            android:id="@+id/web"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- Ajustes -->
+        <ScrollView
+            android:id="@+id/settings"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#F6F5FA"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="24dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/app_name"
+                    android:textColor="#6B3FD4"
+                    android:textSize="28sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="24dp"
+                    android:text="Comparte tu ubicación con tu familia"
+                    android:textColor="#6E6A7C" />
+
+                <TextView style="@style/Label" android:text="Servidor" />
+                <EditText
+                    android:id="@+id/server"
+                    style="@style/Field"
+                    android:hint="192.168.1.20:8080"
+                    android:inputType="textUri" />
+
+                <TextView style="@style/Label" android:text="Código de círculo" />
+                <EditText
+                    android:id="@+id/code"
+                    style="@style/Field"
+                    android:hint="El que muestra el servidor"
+                    android:inputType="textCapCharacters|textNoSuggestions" />
+
+                <TextView style="@style/Label" android:text="Tu nombre" />
+                <EditText
+                    android:id="@+id/name"
+                    style="@style/Field"
+                    android:inputType="textPersonName|textCapWords" />
+
+                <Switch
+                    android:id="@+id/crash"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="Detección de accidentes (experimental)"
+                    android:textColor="#1D1B24" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Si detecta un golpe fuerte circulando a más de 40 km/h y después el coche se queda parado, te pregunta si estás bien y, si no respondes en 60 s, avisa a tu círculo."
+                    android:textColor="#6E6A7C"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/saveSettings"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="20dp"
+                    android:backgroundTint="#6B3FD4"
+                    android:text="Guardar y ver el mapa"
+                    android:textColor="#FFFFFF" />
+
+                <Button
+                    android:id="@+id/battery"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Evitar que el ahorro de batería pare la app"
+                    android:textColor="#6B3FD4" />
+
+                <Button
+                    android:id="@+id/autostart"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Xiaomi: activar «Autoinicio en segundo plano» para que se reanude tras reiniciar"
+                    android:textColor="#6B3FD4"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:background="#FFFFFF"
+                    android:padding="16dp"
+                    android:textColor="#1D1B24" />
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+
+    <!-- Barra inferior -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#FFFFFF"
+        android:elevation="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="8dp">
+
+        <Button
+            android:id="@+id/toggle"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_weight="1"
+            android:backgroundTint="#6B3FD4"
+            android:text="Compartir"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/sos"
+            android:layout_width="wrap_content"
+            android:layout_height="52dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
+            android:backgroundTint="#D6452F"
+            android:text="SOS"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/openSettings"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="52dp"
+            android:text="Ajustes"
+            android:textColor="#6B3FD4" />
+    </LinearLayout>
+</LinearLayout>

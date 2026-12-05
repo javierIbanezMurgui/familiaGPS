@@ -1,0 +1,5 @@
+# Datos privados: código del círculo e historial de ubicaciones
+data.json
+*.json.tmp
+servidor.log
+configurar.log

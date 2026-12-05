@@ -1,0 +1,18 @@
+# Configuración privada: código del círculo y dirección pública (plantilla en server/.env.example)
+.env
+!.env.example
+
+# Datos privados del servidor: historial de ubicaciones y registros
+server/data.json
+*.json.tmp
+*.log
+
+# Android: compilaciones y rutas locales
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+*.apk
+*.keystore
+*.jks
